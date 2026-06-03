@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>動体視力限界バトル！コップ・シャッフル</title>
+    <!-- Tailwind CSS for rich styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 独自の3Dアニメーション効果や微調整 */
+        .cup-container {
+            perspective: 1000px;
+        }
+        .cup {
+            transition: transform 0.3s cubic-bezier(0.25, 0.8, 0.25, 1), left 0.3s ease-in-out;
+            cursor: pointer;
+        }
+        /* コップが持ち上がるときのスタイル（伏せているので上に持ち上がる） */
+        .cup.lifted {
+            transform: translateY(-70px) rotate(-5deg);
+        }
+        /* コップが揺れるアニメーション（エラー時など） */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-8px); }
+            75% { transform: translateX(8px); }
+        }
+        .shake {
+            animation: shake 0.2s ease-in-out 2;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-white min-h-screen flex flex-col justify-between font-sans overflow-hidden selection:bg-cyan-500 selection:text-white">
+
+    <!-- ヘッダー (高さを抑えてコンパクトに) -->
+    <header class="w-full bg-slate-800/80 backdrop-blur border-b border-slate-700 py-2.5 px-6 flex justify-between items-center z-10">
+        <div class="flex items-center space-x-2 cursor-pointer mx-auto sm:mx-0" id="logo-btn">
+            <span class="text-xl">🥤</span>
+            <h1 class="text-lg font-black tracking-wider bg-gradient-to-r from-cyan-400 to-blue-500 bg-clip-text text-transparent">SHUFFLE EYE</h1>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ (スクロールを防ぐため横幅をmax-w-5xlに広げ、縦の余白を最小限に) -->
+    <main class="flex-grow flex flex-col items-center justify-center px-4 py-2 max-w-5xl mx-auto w-full overflow-hidden">
+        
+        <!-- ================= メニュー画面 (高さを抑え、カード幅を広げて横を有効活用) ================= -->
+        <div id="menu-screen" class="w-full max-w-4xl bg-slate-800/40 border border-slate-700/50 rounded-3xl p-6 backdrop-blur shadow-2xl flex flex-col items-center text-center">
+            <div class="text-5xl mb-2 animate-bounce">🥤</div>
+            <h2 class="text-2xl font-black bg-gradient-to-r from-cyan-400 to-teal-400 bg-clip-text text-transparent mb-1">SHUFFLE EYE</h2>
+            <p class="text-slate-300 text-xs mb-6">
+                伏せられた紙コップをシャッフル！当たりのボールが入ったコップを動体視力で見極めろ。
+            </p>
+
+            <h3 class="text-xs font-bold tracking-widest uppercase text-slate-400 mb-4">レベルを選択してスタート (1セット5問)</h3>
+            
+            <!-- レベル選択ボタンをグリッドにして横並びに配置（高さ削減） -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 w-full">
+                <!-- レベル1 -->
+                <button onclick="selectLevel(1)" class="bg-slate-800/80 hover:bg-slate-700 border-2 border-cyan-500/30 hover:border-cyan-400 p-4 rounded-2xl flex flex-col justify-between items-center transition-all group">
+                    <div class="text-center mb-2">
+                        <span class="text-[10px] font-bold text-cyan-400 tracking-wider">LEVEL 1</span>
+                        <p class="font-extrabold text-base mt-1">コップ 3つ 🥤🥤🥤</p>
+                    </div>
+                    <span class="bg-cyan-500 text-slate-950 font-bold px-4 py-1.5 rounded-xl text-xs group-hover:scale-105 transition-transform w-full">挑戦する</span>
+                </button>
+
+                <!-- レベル2 -->
+                <button onclick="selectLevel(2)" class="bg-slate-800/80 hover:bg-slate-700 border-2 border-teal-500/30 hover:border-teal-400 p-4 rounded-2xl flex flex-col justify-between items-center transition-all group">
+                    <div class="text-center mb-2">
+                        <span class="text-[10px] font-bold text-teal-400 tracking-wider">LEVEL 2</span>
+                        <p class="font-extrabold text-base mt-1">コップ 4つ 🥤🥤🥤🥤</p>
+                    </div>
+                    <span class="bg-teal-500 text-slate-950 font-bold px-4 py-1.5 rounded-xl text-xs group-hover:scale-105 transition-transform w-full">挑戦する</span>
+                </button>
+
+                <!-- レベル3 -->
+                <button onclick="selectLevel(3)" class="bg-slate-800/80 hover:bg-slate-700 border-2 border-indigo-500/30 hover:border-indigo-400 p-4 rounded-2xl flex flex-col justify-between items-center transition-all group">
+                    <div class="text-center mb-2">
+                        <span class="text-[10px] font-bold text-indigo-400 tracking-wider">LEVEL 3</span>
+                        <p class="font-extrabold text-base mt-1">コップ 5つ 🥤🥤🥤🥤🥤</p>
+                    </div>
+                    <span class="bg-indigo-500 text-slate-950 font-bold px-4 py-1.5 rounded-xl text-xs group-hover:scale-105 transition-transform w-full">挑戦する</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- ================= ゲーム画面 (初期状態は非表示) ================= -->
+        <div id="game-screen" class="w-full flex flex-col items-center hidden max-w-4xl">
+            <!-- ゲーム説明 & レベル表示 (マージンを小さく) -->
+            <div class="text-center mb-3">
+                <div class="flex items-center justify-center gap-3">
+                    <span id="level-badge" class="bg-gradient-to-r from-cyan-500 to-blue-500 text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider shadow-lg shadow-cyan-500/20">LEVEL 1</span>
+                    <span id="question-badge" class="bg-slate-800 text-slate-300 text-[10px] font-bold px-2.5 py-0.5 rounded-full tracking-wider border border-slate-700">第 1 / 5 問</span>
+                </div>
+                <h2 id="game-status" class="text-lg md:text-xl font-extrabold mt-1.5 tracking-wide text-slate-100">
+                    スタートボタンを押してゲームを開始！
+                </h2>
+                <p id="game-substatus" class="text-slate-400 text-[11px] md:text-xs">
+                    黄色いボールが入った紙コップを目で追いかけよう。
+                </p>
+            </div>
+
+            <!-- プレイエリア (ステージの横幅制限を広げ、アスペクト比をさらにスリムにして縦を節約) -->
+            <div class="relative w-full aspect-[21/9] bg-gradient-to-b from-slate-800/50 to-slate-950/80 rounded-3xl border border-slate-700/60 shadow-2xl flex items-end justify-center p-4 pb-6 overflow-hidden">
+                <!-- テーブルの床面表現 -->
+                <div class="absolute bottom-0 left-0 w-full h-8 bg-gradient-to-t from-slate-950 to-slate-900 border-t border-slate-800"></div>
+
+                <!-- コップとボールの配置コンテナ -->
+                <div id="stage" class="relative w-full h-28 flex justify-around items-end">
+                    <!-- コップとボールはJavaScriptで動的に生成されます -->
+                </div>
+            </div>
+
+            <!-- 操作パネル (コンパクトに調整) -->
+            <div class="mt-4 flex flex-col sm:flex-row items-center gap-3 w-full max-w-md justify-center">
+                <button id="start-btn" class="w-full sm:w-auto bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-400 hover:to-blue-400 text-slate-950 font-black text-base py-2.5 px-8 rounded-xl shadow-lg shadow-cyan-500/10 hover:shadow-cyan-500/30 transform hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 tracking-wider">
+                    スタート 🎯
+                </button>
+                <button id="back-to-menu-btn" class="w-full sm:w-auto bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-2.5 px-6 rounded-xl border border-slate-700 text-sm transition-all">
+                    メニューに戻る 🏠
+                </button>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- フッター (高さを抑えてスリムに) -->
+    <footer class="w-full text-center py-2 text-[10px] text-slate-600 border-t border-slate-800/50 bg-slate-950/20">
+        <p>© 2026 SHUFFLE EYE - 動体視力トレーニング</p>
+    </footer>
+
+    <!-- 結果モーダル・通知（メッセージボックス） -->
+    <div id="result-overlay" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-800 border border-slate-700 p-8 rounded-3xl max-w-sm w-full text-center shadow-2xl transform scale-95 transition-all duration-300">
+            <div id="result-icon" class="text-6xl mb-4">🎉</div>
+            <h3 id="result-title" class="text-2xl font-black mb-2 text-cyan-400">正解！</h3>
+            <p id="result-message" class="text-slate-300 mb-6">素晴らしい動体視力です！次の問題へ進みましょう。</p>
+            <button id="modal-next-btn" class="w-full bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold py-3 px-6 rounded-xl transition-all duration-200">
+                次のレベルへ 🚀
+            </button>
+        </div>
+    </div>
+
+    <!-- JavaScript ロジック -->
+    <script>
+        // --- 状態管理用変数 ---
+        let currentLevel = 1; // 1, 2, 3
+        let cupCount = 3;     // コップの数 (Level1:3, Level2:4, Level3:5)
+        let currentQuestion = 1; // 1〜5問目
+        let correctAnswers = 0; // 5問中何問正解したか
+        
+        let ballPosition = 1; // 当たりコップの論理インデックス (0 〜 cupCount-1)
+        let isPlaying = false;
+        let isShuffling = false;
+        let userCanSelect = false;
+
+        // 各コップの「現在の画面位置（スロット）」を管理する配列
+        let cupPositions = []; 
+
+        // HTML要素の取得
+        const menuScreen = document.getElementById('menu-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const logoBtn = document.getElementById('logo-btn');
+        const startBtn = document.getElementById('start-btn');
+        const backToMenuBtn = document.getElementById('back-to-menu-btn');
+        const levelBadge = document.getElementById('level-badge');
+        const questionBadge = document.getElementById('question-badge');
+        const gameStatus = document.getElementById('game-status');
+        const gameSubstatus = document.getElementById('game-substatus');
+        const stage = document.getElementById('stage');
+        
+        const resultOverlay = document.getElementById('result-overlay');
+        const resultIcon = document.getElementById('result-icon');
+        const resultTitle = document.getElementById('result-title');
+        const resultMessage = document.getElementById('result-message');
+        const modalNextBtn = document.getElementById('modal-next-btn');
+
+        // --- 画面切り替え ---
+        function selectLevel(level) {
+            currentLevel = level;
+            cupCount = level === 1 ? 3 : (level === 2 ? 4 : 5);
+            currentQuestion = 1;
+            correctAnswers = 0;
+
+            menuScreen.classList.add('hidden');
+            gameScreen.classList.remove('hidden');
+
+            setupStage();
+        }
+
+        function showMenu() {
+            gameScreen.classList.add('hidden');
+            menuScreen.classList.remove('hidden');
+            
+            // 安全な初期化処理を呼び出す
+            resetGameSession();
+            
+            // コップやボールのグラフィック表示を完全にクリアしておく
+            const cups = Array.from(document.querySelectorAll('.cup'));
+            const ball = document.getElementById('ball');
+            cups.forEach(cup => {
+                cup.classList.remove('lifted', 'shake');
+                cup.style.transition = 'left 0.3s ease-in-out, transform 0.3s ease-in-out';
+            });
+            if (ball) {
+                ball.classList.remove('scale-100');
+                ball.classList.add('scale-0');
+            }
+        }
+
+        logoBtn.addEventListener('click', () => {
+            if (isPlaying && !confirm('進行中のゲームを終了してメニューに戻りますか？')) {
+                return;
+            }
+            showMenu();
+        });
+
+        backToMenuBtn.addEventListener('click', () => {
+            if (isPlaying && !confirm('進行中のゲームを終了してメニューに戻りますか？')) {
+                return;
+            }
+            showMenu();
+        });
+
+        // --- ステージ構築 (コップとボールを動的生成) ---
+        function setupStage() {
+            stage.innerHTML = ''; // クリア
+            
+            // コップ位置配列をリセット [0, 1, 2...]
+            cupPositions = [];
+            for (let i = 0; i < cupCount; i++) {
+                cupPositions.push(i);
+            }
+
+            // コップの動的追加 (高さをやや小さく調整)
+            for (let i = 0; i < cupCount; i++) {
+                const cupDiv = document.createElement('div');
+                cupDiv.id = `cup-${i}`;
+                cupDiv.dataset.index = i;
+                cupDiv.className = "cup absolute bottom-1 w-14 h-20 flex flex-col items-center justify-end z-10";
+                
+                // SVG（伏せた紙コップのデザイン）
+                cupDiv.innerHTML = `
+                    <svg class="w-full h-full drop-shadow-[0_4px_8px_rgba(0,0,0,0.6)]" viewBox="0 0 100 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <!-- コップ of 胴体 -->
+                        <path d="M27 15L73 15L85 110C85 112 65 114 50 114C35 114 15 112 15 110L27 15Z" fill="url(#cyan-cup-grad)" stroke="#22D3EE" stroke-width="3"/>
+                        
+                        <!-- 上部の底面（お茶を入れるコップの「底」なので完全に閉じています） -->
+                        <ellipse cx="50" cy="15" rx="23" ry="5" fill="#0891B2" stroke="#22D3EE" stroke-width="2"/>
+                        
+                        <!-- 下部の飲み口の手前フチ（手前半分だけの弧を描くことで、奥側を遮蔽して不透明コップを表現） -->
+                        <path d="M15 110C15 112.5 35 114.5 50 114.5C65 114.5 85 112.5 85 110" stroke="#22D3EE" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+                        
+                        <!-- 紙コップの立体的な模様ライン（円柱のカーブに合わせた下膨らみのベジェ曲線） -->
+                        <path d="M23.2 45Q50 52 76.8 45" stroke="#22D3EE" stroke-opacity="0.45" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+                        <path d="M19.4 75Q50 83 80.6 75" stroke="#22D3EE" stroke-opacity="0.45" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+                        
+                        <defs>
+                            <linearGradient id="cyan-cup-grad" x1="50" y1="0" x2="50" y2="120" gradientUnits="userSpaceOnUse">
+                                <stop stop-color="#0E7490"/>
+                                <stop offset="1" stop-color="#155E75"/>
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                `;
+
+                // クリック/タップイベント
+                cupDiv.addEventListener('click', () => selectCup(i));
+                cupDiv.addEventListener('touchstart', (e) => {
+                    e.preventDefault();
+                    selectCup(i);
+                });
+
+                stage.appendChild(cupDiv);
+            }
+
+            // 当たりボールを生成
+            const ballDiv = document.createElement('div');
+            ballDiv.id = "ball";
+            ballDiv.className = "absolute bottom-2.5 w-5 h-5 rounded-full bg-gradient-to-tr from-amber-600 via-yellow-400 to-amber-200 shadow-[0_0_8px_rgba(251,191,36,0.8)] border border-amber-300 z-0 transition-all duration-300 transform scale-0";
+            stage.appendChild(ballDiv);
+
+            // 初期位置シャッフル
+            ballPosition = Math.floor(Math.random() * cupCount);
+
+            // UIリセット
+            levelBadge.textContent = `LEVEL ${currentLevel}`;
+            questionBadge.textContent = `第 ${currentQuestion} / 5 問`;
+            gameStatus.textContent = "準備完了！";
+            gameSubstatus.textContent = "スタートボタンを押すとゲームが始まります。";
+            
+            startBtn.disabled = false;
+            startBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+
+            setTimeout(arrangeCups, 50);
+        }
+
+        // --- レイアウト配置関数 ---
+        function arrangeCups() {
+            const stageWidth = stage.clientWidth;
+            const slotWidth = stageWidth / cupCount;
+            const cups = Array.from(document.querySelectorAll('.cup'));
+
+            cups.forEach((cup, cupId) => {
+                const slot = cupPositions[cupId];
+                if (slot !== undefined) {
+                    const leftPos = (slot * slotWidth) + (slotWidth / 2) - (cup.clientWidth / 2);
+                    cup.style.left = `${leftPos}px`;
+                }
+            });
+
+            updateBallPosition();
+        }
+
+        // ボールのスロット位置を同期
+        function updateBallPosition() {
+            const ball = document.getElementById('ball');
+            if (!ball) return;
+            const stageWidth = stage.clientWidth;
+            const slotWidth = stageWidth / cupCount;
+            const targetSlot = cupPositions[ballPosition];
+            const leftPos = (targetSlot * slotWidth) + (slotWidth / 2) - (ball.clientWidth / 2);
+            ball.style.left = `${leftPos}px`;
+        }
+
+        window.addEventListener('resize', arrangeCups);
+
+        // --- ゲーム進行ロジック ---
+
+        async function startQuestion() {
+            if (isPlaying) return;
+            isPlaying = true;
+            isShuffling = false;
+            userCanSelect = false;
+
+            // スタートボタンのみ無効化（メニューに戻るボタンは常にクリックを可能に）
+            startBtn.disabled = true;
+            startBtn.classList.add('opacity-50', 'cursor-not-allowed');
+
+            questionBadge.textContent = `第 ${currentQuestion} / 5 問`;
+            gameStatus.textContent = "当たりの場所を覚えよう！";
+            gameSubstatus.textContent = "黄色い当たりボールがあるコップに注目。";
+
+            const cups = Array.from(document.querySelectorAll('.cup'));
+            const ball = document.getElementById('ball');
+
+            // 全てのコップを下ろす
+            cups.forEach(cup => cup.classList.remove('lifted', 'shake'));
+
+            await wait(400);
+            if (!isPlaying) return; // 途中でメニューに戻った場合は処理中断
+
+            // 当たり位置の決定
+            updateBallPosition();
+            ball.classList.remove('scale-0');
+            ball.classList.add('scale-100');
+
+            // 当たりコップを持ち上げる
+            cups[ballPosition].classList.add('lifted');
+
+            const previewTime = Math.max(800, 1600 - (currentQuestion * 150));
+            await wait(previewTime);
+            if (!isPlaying) return; // 途中でメニューに戻った場合は処理中断
+
+            // コップを下ろして隠す
+            cups[ballPosition].classList.remove('lifted');
+            await wait(300);
+            if (!isPlaying) return;
+
+            ball.classList.remove('scale-100');
+            ball.classList.add('scale-0');
+            await wait(400);
+            if (!isPlaying) return;
+
+            // シャッフル開始
+            runShufflePhase();
+        }
+
+        async function runShufflePhase() {
+            if (!isPlaying) return;
+            isShuffling = true;
+            gameStatus.textContent = "シャッフル中！🌀";
+            gameSubstatus.textContent = "目を離さずに追いかけて！";
+
+            // 基礎シャッフル回数 + 問題が進むごとに増加
+            const swapsCount = 5 + (currentLevel * 2) + currentQuestion; 
+            
+            // --- 速度計算（線形補間/ラープの実装） ---
+            let startSpeed, endSpeed;
+            if (currentLevel === 1) {
+                startSpeed = 480; 
+                endSpeed = 180;   
+            } else if (currentLevel === 2) {
+                startSpeed = 400; 
+                endSpeed = 120;   
+            } else { // Level 3
+                startSpeed = 310; 
+                endSpeed = 120;   
+            }
+
+            // 1問目 (t=0) から 5問目 (t=1) にかけて等間隔で段階的にスピードアップ
+            const t = (currentQuestion - 1) / 4;
+            const speed = Math.round(startSpeed + (endSpeed - startSpeed) * t);
+
+            const cups = Array.from(document.querySelectorAll('.cup'));
+            cups.forEach(cup => {
+                cup.style.transition = `left ${speed}ms cubic-bezier(0.4, 0, 0.2, 1)`;
+            });
+
+            for (let i = 0; i < swapsCount; i++) {
+                // メニューに戻るなどでisPlayingが解除された場合、即座にアニメーションループを抜ける
+                if (!isPlaying) return;
+
+                // シャッフルする2つのスロットを選択
+                let slotA = Math.floor(Math.random() * cupCount);
+                let slotB = Math.floor(Math.random() * cupCount);
+                while (slotA === slotB) {
+                    slotB = Math.floor(Math.random() * cupCount);
+                }
+
+                // スロットのインデックスを取得して入れ替え
+                const cupAId = cupPositions.indexOf(slotA);
+                const cupBId = cupPositions.indexOf(slotB);
+
+                cupPositions[cupAId] = slotB;
+                cupPositions[cupBId] = slotA;
+
+                arrangeCups();
+
+                await wait(speed + 30);
+            }
+
+            if (!isPlaying) return;
+            endShufflePhase();
+        }
+
+        function endShufflePhase() {
+            isShuffling = false;
+            userCanSelect = true;
+            gameStatus.textContent = "どれに入っている？";
+            gameSubstatus.textContent = "当たりだと思う紙コップをタップ！";
+
+            const cups = Array.from(document.querySelectorAll('.cup'));
+            cups.forEach(cup => {
+                cup.classList.add('hover:scale-105', 'active:scale-95');
+            });
+        }
+
+        async function selectCup(cupId) {
+            if (!userCanSelect) return;
+            userCanSelect = false;
+
+            const cups = Array.from(document.querySelectorAll('.cup'));
+            const ball = document.getElementById('ball');
+
+            cups.forEach(c => c.classList.remove('hover:scale-105', 'active:scale-95'));
+
+            // 選択されたコップを上げる
+            cups[cupId].classList.add('lifted');
+
+            // ボール出現
+            updateBallPosition();
+            ball.classList.remove('scale-0');
+            ball.classList.add('scale-100');
+
+            await wait(600);
+            if (!isPlaying) return;
+
+            if (cupId === ballPosition) {
+                // 正解！
+                correctAnswers++;
+                handleAnswerResult(true, cupId);
+            } else {
+                // 不正解
+                handleAnswerResult(false, cupId);
+            }
+        }
+
+        async function handleAnswerResult(isCorrect, selectedCupId) {
+            const cups = Array.from(document.querySelectorAll('.cup'));
+            
+            if (!isCorrect) {
+                cups[selectedCupId].classList.add('shake');
+                await wait(400);
+                if (!isPlaying) return;
+                // 当たりのコップも見せる
+                cups[ballPosition].classList.add('lifted');
+                await wait(1000);
+                if (!isPlaying) return;
+            } else {
+                await wait(1000);
+                if (!isPlaying) return;
+            }
+
+            // 1問ごとのモーダル表示
+            if (currentQuestion < 5) {
+                showResultModal(
+                    isCorrect ? "🎉" : "😢",
+                    isCorrect ? "正解！" : "ハズレ...",
+                    isCorrect ? "見事！動体視力が冴え渡っています。" : "残念！次は集中して追いかけよう！",
+                    "第 " + (currentQuestion + 1) + " 問へ 👉",
+                    () => {
+                        closeResultModal();
+                        currentQuestion++;
+                        nextRoundPrep();
+                    }
+                );
+            } else {
+                // 5問終了（セット完了）
+                handleSetComplete();
+            }
+        }
+
+        function handleSetComplete() {
+            let evaluation = "";
+            let emoji = "⭐️";
+            if (correctAnswers === 5) {
+                evaluation = "完璧です！プロ級の動体視力の持ち主ですね！";
+                emoji = "🏆";
+            } else if (correctAnswers >= 3) {
+                evaluation = "素晴らしい成績です！かなり鍛えられています。";
+                emoji = "✨";
+            } else {
+                evaluation = "まずまずの挑戦でした。繰り返し遊んで脳と目を鍛えましょう！";
+                emoji = "👍";
+            }
+
+            showResultModal(
+                emoji,
+                "セットクリア！",
+                `結果: <strong class="text-cyan-400 text-xl">${correctAnswers} / 5 問正解</strong><br><p class="text-slate-300 mt-2 text-sm">${evaluation}</p>`,
+                "メニューへ戻る 🏠",
+                () => {
+                    closeResultModal();
+                    showMenu();
+                }
+            );
+        }
+
+        function nextRoundPrep() {
+            isPlaying = false;
+            userCanSelect = false;
+            
+            const cups = Array.from(document.querySelectorAll('.cup'));
+            const ball = document.getElementById('ball');
+
+            cups.forEach(cup => {
+                cup.classList.remove('lifted', 'shake');
+                cup.style.transition = 'left 0.3s ease-in-out, transform 0.3s ease-in-out';
+            });
+            if (ball) {
+                ball.classList.remove('scale-100');
+                ball.classList.add('scale-0');
+            }
+
+            // 新たな当たり位置をシャッフル
+            ballPosition = Math.floor(Math.random() * cupCount);
+            cupPositions = [];
+            for (let i = 0; i < cupCount; i++) {
+                cupPositions.push(i);
+            }
+            
+            arrangeCups();
+
+            // 自動で次の問題へスタート
+            startQuestion();
+        }
+
+        // --- モーダル表示制御 ---
+        function showResultModal(icon, title, message, btnText, onClickAction) {
+            resultIcon.textContent = icon;
+            resultTitle.textContent = title;
+            resultMessage.innerHTML = message;
+            modalNextBtn.textContent = btnText;
+            modalNextBtn.onclick = onClickAction;
+
+            resultOverlay.classList.remove('hidden');
+            setTimeout(() => {
+                resultOverlay.firstElementChild.classList.remove('scale-95');
+                resultOverlay.firstElementChild.classList.add('scale-100');
+            }, 10);
+        }
+
+        function closeResultModal() {
+            resultOverlay.firstElementChild.classList.remove('scale-100');
+            resultOverlay.firstElementChild.classList.add('scale-95');
+            setTimeout(() => {
+                resultOverlay.classList.add('hidden');
+            }, 150);
+        }
+
+        // ボタンやゲームの状態を初期化する関数
+        function resetGameSession() {
+            isPlaying = false;
+            isShuffling = false;
+            userCanSelect = false;
+            startBtn.disabled = false;
+            startBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            // メニューに戻るボタンも完全に無害化・活性化
+            backToMenuBtn.classList.remove('opacity-50', 'pointer-events-none');
+        }
+
+        // スタートボタン
+        startBtn.addEventListener('click', () => {
+            if (!isPlaying) {
+                startQuestion();
+            }
+        });
+
+        // ユーティリティ: 待機用
+        function wait(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+    </script>
+</body>
+</html>
